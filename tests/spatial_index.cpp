@@ -1,4 +1,5 @@
 #include "SpatialIndex.h"
+#include "CacheBudget.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -17,6 +18,17 @@ int main(){
         Require(result.visited<=2048&&!result.budgetExhausted,"Sparse query budget exhausted");
         for(auto n:result.indices)Require(pack.messages[n].map==1,"Other map leaked into selection");
         Require(index.Nearby(9,{0,0,0},100).indices.empty(),"Unknown map returned data");
+        // Samples are two metres apart. Include the one exactly 48 m away.
+        const auto edge=index.NearbyForReplay(1,{0,0,0});
+        Require(edge.indices.size()==25&&edge.indices.back()==24,"Replay radius changed");
+        std::vector<er::CacheResident> protectedSigns;
+        for(float x : {1000.f,5000.f,10000.f}){
+            const auto next=index.NearbyForReplay(1,{x,0,0});
+            Require(next.indices.size()==40&&!next.budgetExhausted,"Replay preload limit changed");
+            Require(er::CachePrefix(next.indices,protectedSigns,128)==40,"Previous signs crowded out the next group");
+            for(auto id:next.indices)protectedSigns.push_back({id,true});
+        }
+        Require(er::CachePrefix(edge.indices,protectedSigns,128)==0,"Protected signs or reserve displaced");
         er::MessagePack dense;
         for(size_t i=0;i<10000;++i){er::Message m;m.id=i+1;m.map=1;m.position={0,0,0};
             dense.byMap[1].push_back(i);dense.messages.push_back(m);}

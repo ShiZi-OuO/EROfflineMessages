@@ -132,8 +132,9 @@ bool SelectNearby(ULONGLONG now){
     std::array<float,3> position{};if(!BlockPosition(position)){selectionReady=false;return false;}
     double movement{};for(unsigned k=0;k<3;++k){const double d=position[k]-selectionPosition[k];movement+=d*d;}
     size_t visited{};bool exhausted{};
-    if(!selectionReady||movement>=16.0*16.0){
-        const auto result=spatial->Nearby(scene.map,position,250,96,2048);
+    constexpr double refresh=er::SpatialIndex::ReplayRefreshDistance;
+    if(!selectionReady||movement>=refresh*refresh){
+        const auto result=spatial->NearbyForReplay(scene.map,position);
         nearbyIndices=result.indices;visited=result.visited;exhausted=result.budgetExhausted;
         selectionPosition=position;
     }
@@ -142,7 +143,8 @@ bool SelectNearby(ULONGLONG now){
     if(!BudgetResidents(residents,capacity)){Fail("Selection cache budget invariant failed");return false;}
     auto selected=nearbyIndices;
     selected.resize(er::CachePrefix(selected,residents,capacity));
-    if(selected==indices)return true;
+    // Reordering a completed set by distance does not require another registration pass.
+    if(selected==indices||(complete&&std::is_permutation(selected.begin(),selected.end(),indices.begin(),indices.end())))return true;
     indices=std::move(selected);present.assign(indices.size(),0);bound.assign(indices.size(),0);cached.assign(indices.size(),0);
     localIds.clear();for(size_t i=0;i<indices.size();++i)localIds.emplace(pack.messages[indices[i]].id,i);
     cursor=0;spacing=0;attempts=0;complete=false;repairOnly=false;registrationRetryAfter=0;
