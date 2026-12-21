@@ -106,13 +106,7 @@ bool Snapshot(unsigned& count)noexcept{
 }
 void Reset(){scene={};indices.clear();nearbyIndices.clear();present.clear();bound.clear();cached.clear();localIds.clear();cursor=0;stable=0;spacing=0;attempts=0;complete=false;repairOnly=false;budgetWaiting=false;registrationRetryAfter=0;nextMaintenance=0;nextSelection=0;selectionReady=false;nativeItems=0;cachedLocal=0;boundLocal=0;}
 bool BlockPosition(std::array<float,3>& position)noexcept{
-    uintptr_t world{},player{},owner{},controller{},physics{};
-    std::array<float,3> origin{},havok{};
-    if(!er::Read(base+0x3d6d018,world)||!er::Read(world+0x1e508,player)
-      ||!er::Read(player+0x58,owner)||!er::Read(owner+0x10,controller)
-      ||!er::Read(controller+0x190,owner)||!er::Read(owner+0x68,physics)
-      ||!er::Read(physics+0x70,havok)||!er::Read(player+0x80,origin))return false;
-    for(unsigned i=0;i<3;++i){position[i]=havok[i]-origin[i];if(!std::isfinite(position[i])||std::abs(position[i])>1000000)return false;}
+    if(!er::ReadPlayerBlock(base+0x3d6d018,scene.map,position))return false;
     Scene check{};return Current(reinterpret_cast<void*>(scene.db),check)&&check==scene;
 }
 bool BudgetResidents(std::vector<er::CacheResident>& residents,uint32_t& capacity){

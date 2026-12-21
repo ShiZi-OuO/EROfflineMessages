@@ -1,5 +1,7 @@
 #include "RuntimeSupport.h"
+#include <cstring>
 #include <iostream>
+#include <vector>
 
 int main(){
     auto check=[](bool condition,const char* label){if(!condition){std::cerr<<label<<'\n';return false;}return true;};
@@ -7,6 +9,26 @@ int main(){
     if(!check(!er::Read(0,value),"null read refused")
       ||!check(!er::Read(0x1000,value),"low address refused")
       ||!check(!er::Read(UINTPTR_MAX-3,value),"wrapped range refused"))return 1;
+    // A synthetic player with only its current block populated, no physics chain.
+    std::vector<uint8_t> world(0x1e508+sizeof(uintptr_t)),player(0x6d4);
+    uintptr_t instance=reinterpret_cast<uintptr_t>(world.data());
+    const auto slot=reinterpret_cast<uintptr_t>(&instance);
+    const auto actor=reinterpret_cast<uintptr_t>(player.data());
+    constexpr uint32_t map=0x1e020000;
+    const std::array<float,3> local{39,115,-8};
+    std::memcpy(world.data()+0x1e508,&actor,sizeof(actor));
+    std::memcpy(player.data()+0x6c0,local.data(),sizeof(local));
+    std::memcpy(player.data()+0x6d0,&map,sizeof(map));
+    std::array<float,3> position{};
+    if(!check(er::ReadPlayerBlock(slot,map,position)&&position==local,"current block position")
+      ||!check(!er::ReadPlayerBlock(slot,0x3c292500,position),"different scene map refused"))return 1;
+    for(float bad : {std::numeric_limits<float>::quiet_NaN(),1000001.f}){
+        std::memcpy(player.data()+0x6c0,&bad,sizeof(bad));
+        if(!check(!er::ReadPlayerBlock(slot,map,position)&&position==local,"invalid position refused"))return 1;
+    }
+    instance=UINTPTR_MAX;
+    if(!check(!er::ReadPlayerBlock(slot,map,position),"wrapped world refused"))return 1;
+
     SYSTEM_INFO system{};GetSystemInfo(&system);
     auto memory=static_cast<uint8_t*>(VirtualAlloc(nullptr,system.dwPageSize*2,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));
     if(!memory)return 2;
