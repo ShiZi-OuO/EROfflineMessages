@@ -264,7 +264,7 @@ DWORD WINAPI Worker(void*)noexcept{
         }
         wchar_t file[32768]{};if(!GetModuleFileNameW(self,file,32768))return 1;
         auto directory=std::filesystem::path(file).parent_path();if(!logFile.Open(directory/L"EROfflineMessages.log"))return 1;
-        logFile.Write("Loaded","0.1.5-dev1; resident-aware native cache budget; no capture or network code");
+        logFile.Write("Loaded","0.1.6; resident-aware native cache budget; no capture or network code");
         if(!er::ExactExecutable()){Fail("Unsupported executable SHA-256");return 1;}
         if(er::HasAntiCheat()){Fail("Anti-cheat process present or inventory failed");return 1;}
         base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
