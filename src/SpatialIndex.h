@@ -20,5 +20,12 @@ public:
     explicit SpatialIndex(const MessagePack&);
     SpatialResult Nearby(uint32_t map,const std::array<float,3>& blockPosition,
                          double radius,size_t maximum=96,size_t visitBudget=2048)const;
+    // Protected signs can outlive a map crossing. Keep each preload to a third
+    // of the usual 120 usable slots, still subject to the actual resident budget.
+    static constexpr size_t ReplayLimit=40;
+    static constexpr double ReplayRadius=48.0,ReplayRefreshDistance=8.0;
+    SpatialResult NearbyForReplay(uint32_t map,const std::array<float,3>& blockPosition)const{
+        return Nearby(map,blockPosition,ReplayRadius,ReplayLimit);
+    }
 };
 }

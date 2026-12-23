@@ -1,11 +1,34 @@
 #include "RuntimeSupport.h"
 #include <tlhelp32.h>
 #include <bcrypt.h>
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cwctype>
 #include <cstring>
 
 namespace er {
+bool ReadPlayerBlock(uintptr_t worldSlot,uint32_t map,std::array<float,3>& position)noexcept{
+    // On 2.7.2.0 the physics origin can remain in an earlier block after walking
+    // across a boundary. Read PlayerIns's current local position and block ID together.
+    struct Block {std::array<float,3> xyz;float yaw;uint32_t id;};
+    static_assert(offsetof(Block,id)==16&&sizeof(Block)==20);
+    constexpr uintptr_t playerOffset=0x1e508,blockOffset=0x6c0;
+    uintptr_t world{},player{},endWorld{},endPlayer{};
+    Block block{};uint32_t endMap{};
+    if(!map||map==UINT32_MAX
+      ||!Read(worldSlot,world)||world<0x10000||world>UINTPTR_MAX-playerOffset-sizeof(player)
+      ||!Read(world+playerOffset,player)||player<0x10000||player>UINTPTR_MAX-blockOffset-sizeof(block)
+      ||!Read(player+blockOffset,block)||block.id!=map)return false;
+    // Defer this pass if a transition changed any of the sampled identities.
+    if(!Read(player+blockOffset+offsetof(Block,id),endMap)||endMap!=map
+      ||!Read(world+playerOffset,endPlayer)||endPlayer!=player
+      ||!Read(worldSlot,endWorld)||endWorld!=world)return false;
+    for(float x:block.xyz)if(!std::isfinite(x)||std::abs(x)>1000000)return false;
+    position=block.xyz;
+    return true;
+}
+
 bool HasAntiCheat()noexcept{
     auto snapshot=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);if(snapshot==INVALID_HANDLE_VALUE)return true;
     PROCESSENTRY32W p{};p.dwSize=sizeof(p);bool found=false;

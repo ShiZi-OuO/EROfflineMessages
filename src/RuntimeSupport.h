@@ -14,6 +14,7 @@ template<class T>bool Read(uintptr_t address,T& value)noexcept{
     if(address<0x10000||address>std::numeric_limits<uintptr_t>::max()-sizeof(T))return false;
     SIZE_T n{};return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(address),&value,sizeof(T),&n)&&n==sizeof(T);
 }
+bool ReadPlayerBlock(uintptr_t worldSlot,uint32_t map,std::array<float,3>& position)noexcept;
 bool ExactExecutable();
 bool HasAntiCheat()noexcept;
 bool Offline(uintptr_t base)noexcept;
