@@ -18,7 +18,23 @@ int main(){
     if(!VirtualProtect(memory+system.dwPageSize,system.dwPageSize,PAGE_NOACCESS,&previous)){VirtualFree(memory,0,MEM_RELEASE);return 2;}
     ok=check(!er::Read(address+system.dwPageSize,value),"inaccessible page refused")&&ok;
     ok=check(!er::Read(address+system.dwPageSize-4,value),"cross-page partial read refused")&&ok;
+    using er::Retirement;
+    ok=check(er::RequestRetirement(address+system.dwPageSize,0)==Retirement::inaccessible,"inaccessible flags")&&ok;
     VirtualFree(memory,0,MEM_RELEASE);
     ok=check(!er::Read(address,value),"released allocation refused")&&ok;
+    volatile LONG flags{};
+    const auto word=reinterpret_cast<uintptr_t>(&flags);
+    for(uint32_t low=0;low<32;++low){
+        const uint32_t before=0x80000120u|low;
+        flags=static_cast<LONG>(before);
+        const auto result=er::RequestRetirement(word,before);
+        ok=check(result==(low?Retirement::skipped:Retirement::requested)
+            &&static_cast<uint32_t>(flags)==(low?before:before|4u),"retirement eligibility and upper bits")&&ok;
+    }
+    for(LONG changed : {4,8,0x100}){
+        flags=changed;
+        ok=check(er::RequestRetirement(word,0)==Retirement::skipped&&flags==changed,"changed flags preserved")&&ok;
+    }
+    ok=check(er::RequestRetirement(word+1,0)==Retirement::inaccessible,"unaligned flags refused")&&ok;
     return ok?0:1;
 }

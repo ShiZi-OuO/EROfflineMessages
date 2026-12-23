@@ -168,11 +168,9 @@ bool RetireUnselected()noexcept{
         const auto own=packIds.find(key);
         if(own!=packIds.end()&&!localIds.contains(key)&&retired<16){
             if(!Match(links[2],pack.messages[own->second])||!er::Read(links[2]+0x224,flags))return false;
-            if(!(flags&0x1f)){
-                const uint32_t request=flags|4;SIZE_T written{};
-                if(!WriteProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(links[2]+0x224),&request,sizeof(request),&written)||written!=sizeof(request))return false;
-                ++retired;
-            }
+            const auto result=er::RequestRetirement(links[2]+0x224,flags);
+            if(result==er::Retirement::inaccessible)return false;
+            if(result==er::Retirement::requested)++retired;
         }
         previous=node;node=links[0];
     }
